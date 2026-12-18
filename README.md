@@ -10,7 +10,7 @@ The gateway will also provide DHCP for subnet A, resolve internal names for both
 
 ## Addressing plan
 
-Each office gets a separate range of IPv4 addresses. The **CIDR prefix** `/24` means the first 24 bits identify the network. In these two ranges, that leaves the last number for devices.
+Each office gets a separate range of IPv4 addresses. The **CIDR (Classless Inter-Domain Routing) prefix** `/24` means the first 24 bits identify the network. In these two ranges, that leaves the last number for devices.
 
 | Addressing detail | Subnet A | Subnet B |
 | --- | --- | --- |
@@ -28,6 +28,30 @@ Every address in subnet A starts with `192.168.10`, while every address in subne
 
 ### Why we chose /24 for both offices
 
-An IPv4 address has 32 bits. A `/24` leaves 8 bits for hosts, giving each office `2⁸ = 256` addresses. The network address (`.0`) identifies the subnet, and the broadcast address (`.255`) reaches all devices on that subnet. That leaves **254 usable addresses** per office.
+Simply because in our the subject we don't have specific number how much emloyes or potential pc's are gonna be in the subnet that's why i choose cidr /24 that's it which is netmask of 255.255.255.0.
 
-Each office initially needs two addresses, one for the gateway interface (`.1`) and one for the client (`.2`). A smaller subnet would also work. We chose `/24` for both offices so we can use the same numbering scheme and add up to 252 more devices per office without changing the subnet mask.
+### Gateway and client addresses
+
+The gateway will have three network interfaces. Its Internet interface will get its address from VirtualBox NAT. Each office will connect to a separate internal interface with a fixed address.
+
+| Setting | Subnet A | Subnet B |
+| --- | --- | --- |
+| Gateway interface | `192.168.10.1/24` | `192.168.20.1/24` |
+| Client | `client-a` | `client-b` |
+| Client address | `192.168.10.2/24` | `192.168.20.2/24` |
+| Assignment method | DHCP reservation | Static configuration |
+| Client's default gateway | `192.168.10.1` | `192.168.20.1` |
+| Client's DNS server | `192.168.10.1` | `192.168.20.1` |
+
+Each client will use the same address for two jobs. The gateway forwards packets to other networks, and its DNS service answers questions such as “What is the IP address of client-b?”
+
+### DHCP reservation and pool
+
+The gateway will serve DHCP only on subnet A. We will give client A's internal network adapter the same MAC address on every Vagrant rebuild. The DHCP server will use that identifier to choose the address.
+
+| Who requests an address on subnet A? | What the DHCP server will offer |
+| --- | --- |
+| Client A with MAC `02:00:00:10:00:02` | The reserved address `192.168.10.2` |
+| Other clients | An available address from `192.168.10.100` through `192.168.10.199` |
+
+This pool provides 100 automatic leases. Starting at .100 keeps the gateway (.1) and client A (.2) outside the pool, so another client cannot receive either address from it. Client B will get its settings directly from provisioning.
