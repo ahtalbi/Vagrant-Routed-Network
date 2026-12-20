@@ -14,12 +14,14 @@ fi
 echo "ahmed:123" | chpasswd
 echo "LINUX: users configured"
 
-# Leave eth0 up for Vagrant SSH. Reload only the internal interfaces.
-for nic in eth1 eth2; do
-    if ifquery --state "$nic" >/dev/null 2>&1; then
-        ifdown "$nic"
-    fi
-done
+# Stop the default interfaces
+if ifquery --state eth1 >/dev/null 2>&1; then
+    ifdown eth1
+fi
+
+if ifquery --state eth2 >/dev/null 2>&1; then
+    ifdown eth2
+fi
 
 cat > /etc/network/interfaces <<'EOF'
 auto lo
@@ -29,10 +31,10 @@ auto eth0
 iface eth0 inet dhcp
 EOF
 
-case "$(hostname -s)" in
-    gateway)
-        cat >> /etc/network/interfaces <<'EOF'
+vm_name=$(hostname -s)
 
+if [ "$vm_name" = "gateway" ]; then
+    cat >> /etc/network/interfaces <<'EOF'
 auto eth1
 iface eth1 inet static
     address 192.168.10.1/24
@@ -41,27 +43,23 @@ auto eth2
 iface eth2 inet static
     address 192.168.20.1/24
 EOF
-        ifup eth1 eth2
-        ;;
-    client-a)
-        cat >> /etc/network/interfaces <<'EOF'
-
+    ifup eth1 eth2
+elif [ "$vm_name" = "client-a" ]; then
+    cat >> /etc/network/interfaces <<'EOF'
 auto eth1
 iface eth1 inet dhcp
 EOF
-        # Keep provisioning while the client waits for a DHCP offer.
-        systemd-run --no-block ifup eth1
-        ;;
-    client-b)
-        cat >> /etc/network/interfaces <<'EOF'
+    # Keep provisioning while the client waits for a DHCP offer.
+    systemd-run --no-block ifup eth1
+elif [ "$vm_name" = "client-b" ]; then
+    cat >> /etc/network/interfaces <<'EOF'
 
 auto eth1
 iface eth1 inet static
     address 192.168.20.2/24
 EOF
-        ifup eth1
-        ;;
-esac
+    ifup eth1
+fi
 
 # Configure DNS
 echo "nameserver 1.1.1.1" > /etc/resolv.conf

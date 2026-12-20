@@ -1,6 +1,6 @@
 Vagrant.configure("2") do |config|
     key = File.expand_path("~/.ssh/ssh_key_vm")
-    # to stop if the ssh keys are not setup good or run setup.sh if you forgot to
+    
     unless File.exist?(key) && File.exist?("#{key}.pub")
         raise "SSH key setup failed" unless system("bash", File.join(__dir__, "setup.sh"))
     end
