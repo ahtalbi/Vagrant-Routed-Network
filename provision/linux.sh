@@ -33,6 +33,19 @@ EOF
 
 vm_name=$(hostname -s)
 
+if [ "$vm_name" != "gateway" ]; then
+    cat > /etc/dhcp/dhclient-enter-hooks.d/connect-management <<'EOF'
+if [ "$interface" = "eth0" ]; then
+    unset new_routers new_rfc3442_classless_static_routes new_domain_name_servers
+    make_resolv_conf() { :; }
+fi
+EOF
+    ip -4 route flush default dev eth0
+    echo 'net.ipv6.conf.eth0.accept_ra=0' > /etc/sysctl.d/90-connect-client.conf
+    sysctl -p /etc/sysctl.d/90-connect-client.conf
+    ip -6 route flush default dev eth0
+fi
+
 if [ "$vm_name" = "gateway" ]; then
     cat >> /etc/network/interfaces <<'EOF'
 auto eth1
@@ -44,26 +57,24 @@ iface eth2 inet static
     address 192.168.20.1/24
 EOF
     ifup eth1 eth2
+    echo "nameserver 1.1.1.1" > /etc/resolv.conf
 elif [ "$vm_name" = "client-a" ]; then
     cat >> /etc/network/interfaces <<'EOF'
 auto eth1
 iface eth1 inet dhcp
 EOF
-    # Keep provisioning while the client waits for a DHCP offer.
-    systemd-run --no-block ifup eth1
+    ifup eth1
 elif [ "$vm_name" = "client-b" ]; then
     cat >> /etc/network/interfaces <<'EOF'
 
 auto eth1
 iface eth1 inet static
     address 192.168.20.2/24
+    gateway 192.168.20.1
 EOF
     ifup eth1
+    echo "nameserver 192.168.20.1" > /etc/resolv.conf
 fi
-
-# Configure DNS
-echo "nameserver 1.1.1.1" > /etc/resolv.conf
-echo "LINUX: DNS configured"
 
 # Create custom service script
 cat > /home/myservice.sh <<'EOF'

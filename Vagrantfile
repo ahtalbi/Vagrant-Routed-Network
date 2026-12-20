@@ -8,6 +8,7 @@ Vagrant.configure("2") do |config|
     # on apple silicon we can use ARM64 Debian box
     config.vm.box = "debian/bookworm64"
     config.vm.box_version = "12.20250126.1"
+    config.vm.provision "linux", type: "shell", path: "provision/linux.sh"
 
     config.vm.provider "virtualbox" do |virtualbox|
         virtualbox.memory = 2048
@@ -21,6 +22,9 @@ Vagrant.configure("2") do |config|
         gateway.vm.provider "virtualbox" do |vb|
             vb.name = "connect-gateway"
         end
+        gateway.vm.provision "routing", type: "shell", path: "provision/gateway.sh"
+        gateway.vm.provision "dhcp", type: "shell", path: "provision/dhcp.sh"
+        gateway.vm.provision "dns", type: "shell", path: "provision/dns.sh"
     end
 
     config.vm.define "client-a" do |client_a|
@@ -39,7 +43,7 @@ Vagrant.configure("2") do |config|
         end
     end
 
-    config.vm.provision "linux", type: "shell", path: "provision/linux.sh"
     config.vm.provision "login", type: "shell", path: "provision/login.sh", env: { "PUBLIC_KEY" => File.read("#{key}.pub").strip }
+    config.vm.provision "diagnostics", type: "shell", inline: "apt-get install -y dnsutils tcpdump curl"
     config.vm.provision "verify", type: "shell", path: "provision/verify.sh"
 end
